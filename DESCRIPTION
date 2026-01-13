@@ -1,0 +1,21 @@
+Package: NetHMM
+Type: Package
+Title: Penalized estimation in high-dimensional hidden markov models
+        with state- specific graphical models
+Version: 1.0
+Date: 2014-02-11
+Author: Nicolas Staedler
+Maintainer: Nicolas Staedler <staedler.n@gmail.com>
+Description: The NetHMM-package is a powerful tool for segmenting high-
+    dimensional data. It is based on a hidden markov model with Gaussian emission
+    distributions. Each state is characterized by a mean vector an a covariance
+    matrix. The inverse covariance matrices are sparse and represent a Gaussian
+    graphical models (GGM). Estimation is performed using a novel penalized EM
+    algorithm. Several strategies to select an optimal number of hidden states are
+    implemented.
+Imports: glasso, mvtnorm, HiddenMarkov, mclust, parallel
+License: GPL-2
+Collate: 'hmmgl_mixgl-perchr.r'
+RoxygenNote: 5.0.1
+NeedsCompilation: no
+Packaged: 2016-06-15 20:52:04 UTC; nicolas

@@ -1,0 +1,17 @@
+# R
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.Rapp.history
+
+# System
+.DS_Store
+Thumbs.db
+
+# Package
+src/*.o
+src/*.so
+*.o
+*.so
+*.rds
