@@ -259,7 +259,7 @@ ptdist <- function(prob.trans) {
 ##' @author n.stadler
 my.forwardback <- function(prob.trans, prob.init, prob, fortran = TRUE) {
   ## from HiddenMarkov Package
-  if(any(is.na(prob))) {
+  if (any(is.na(prob))) {
     cat("DEBUG: prob contains NAs!\n")
     # print(which(is.na(prob), arr.ind=TRUE))
     # Replace NAs with 0 (zero probability) to prevent crash
@@ -285,19 +285,19 @@ my.forwardback <- function(prob.trans, prob.init, prob, fortran = TRUE) {
   } else {
     # Ensure double precision for Fortran inputs
     phi <- as.double(phi)
-    
+
     # Check prob
-    if(any(is.na(prob)) | any(is.infinite(prob))) {
-        # This shouldn't happen with my upstream fix, but purely defensive:
-        prob[is.na(prob) | is.infinite(prob)] <- 0
+    if (any(is.na(prob)) | any(is.infinite(prob))) {
+      # This shouldn't happen with my upstream fix, but purely defensive:
+      prob[is.na(prob) | is.infinite(prob)] <- 0
     }
     prob <- as.double(prob)
-    prob <- matrix(prob, nrow=n, ncol=m)
+    prob <- matrix(prob, nrow = n, ncol = m)
 
     prob.trans <- as.double(prob.trans)
     # Reshape back to matrix because as.double flattens it
-    prob.trans <- matrix(prob.trans, nrow=m, ncol=m)
-    
+    prob.trans <- matrix(prob.trans, nrow = m, ncol = m)
+
     if (!is.double(prob.trans)) {
       stop("prob.trans is not double precision")
     }
@@ -349,12 +349,12 @@ EXPStep.hmm <- function(prob.trans, prob.init, logprob) {
   m <- nrow(prob.trans)
   n <- nrow(logprob)
   max.logprob <- apply(logprob, 1, max) # m_i: max.logprob
-  
+
   # Handle case where all probs are 0 (-Inf log prob)
   # This avoids NaN when doing (-Inf) - (-Inf)
   bad_rows <- is.infinite(max.logprob) & max.logprob < 0
-  if(any(bad_rows)) {
-      max.logprob[bad_rows] <- -1e10 # Use a small number instead of -Inf
+  if (any(bad_rows)) {
+    max.logprob[bad_rows] <- -1e10 # Use a small number instead of -Inf
   }
 
   logprob.scale <- logprob - max.logprob # scaled emission's (log-scale)
@@ -483,6 +483,13 @@ MStepGlasso.hmm <- function(T0, T1, T2, T3, T4, pen, lambda, gamma, penalize.dia
       pi.states <- T0[k] / sum(T0)
       Mu <- T1[, k] / T0[k]
       samplecov <- (T2[, , k] / T0[k]) - tcrossprod(Mu)
+
+      # --- Diagonal Loading (Tikhonov Regularization) ---
+      # Prevents singular matrices (det=0) and NaN errors in glasso
+      epsilon <- 1e-6
+      diag(samplecov) <- diag(samplecov) + epsilon
+      # --------------------------------------------------
+
       if ((lambda != 0) & (lambda != Inf)) {
         fit.glasso <- eval(as.name(pen))(samplecov, rho = 2 * (pi.states^{
           gamma
@@ -623,17 +630,17 @@ hmmglasso_init <- function(x, nr.states,
     Mu <- fit.M$Mu
     Sig <- fit.M$Sig
     SigInv <- fit.M$SigInv
-    
-    if(!is.null(prob.init.init)) {
-        prob.init <- prob.init.init
+
+    if (!is.null(prob.init.init)) {
+      prob.init <- prob.init.init
     } else {
-        prob.init <- fit.M$prob.init
+      prob.init <- fit.M$prob.init
     }
 
-    if(!is.null(prob.trans.init)) {
-        prob.trans <- prob.trans.init
+    if (!is.null(prob.trans.init)) {
+      prob.trans <- prob.trans.init
     } else {
-        prob.trans <- fit.M$prob.trans
+      prob.trans <- fit.M$prob.trans
     }
 
     ######################
@@ -666,7 +673,7 @@ hmmglasso_init <- function(x, nr.states,
 
       ## statesize too small: "statesize.new<min.statesize" ?
       warn.statesize1 <- any(statesize.new <= 5)
-      warn.statesize2 <- any(statesize.new <= min.statesize)  # Always enforce, not just after miniter
+      warn.statesize2 <- any(statesize.new <= min.statesize) # Always enforce, not just after miniter
       if (warn.statesize1 | warn.statesize2) { # min.statesize is a tuning-param for stoping EM; EM stops always if statesize<5
         if (warn.statesize1) {
           cat("         -hmmglasso: min.statesize < 5; min(n_k)=", min(statesize.new), "\n")
@@ -1166,7 +1173,7 @@ bwprun_hmmglasso <- function(x,
                              term = 10^{
                                -3
                              },
-                             init.u = "kmeans", init.pt = "uniform",
+                             init.u = "kmeans", init.pt = "uniform", nstart.kmeans = 1,
                              del = "yes", mer = "yes.emiss", selcrit = "mmdl",
                              reinit.out = TRUE, min.statesize = 5,
                              save.allfits = FALSE, filename = NULL, ...) {
@@ -1176,19 +1183,22 @@ bwprun_hmmglasso <- function(x,
   ##########################
   ## Initialization at Kmax##
   ##########################
-  
+
   # Cap Kmax based on sample size and min.statesize
   n_eff <- sum(nonvirtual)
   max_possible_k <- floor(n_eff / min.statesize)
   if (nr.states.max > max_possible_k) {
-      cat("bwprun: Reducing Kmax from", nr.states.max, "to", max_possible_k, 
-          "based on N=", n_eff, "and min.statesize=", min.statesize, "\n")
-      # Ensure at least nr.states.min
-      nr.states.max <- max(max_possible_k, nr.states.min)
+    cat(
+      "bwprun: Reducing Kmax from", nr.states.max, "to", max_possible_k,
+      "based on N=", n_eff, "and min.statesize=", min.statesize, "\n"
+    )
+    # Ensure at least nr.states.min
+    nr.states.max <- max(max_possible_k, nr.states.min)
   }
-  
+
   k <- nr.states.max
-  fit.init.u <- func.uinit(x, k, init = init.u)
+  # Use robust nstart for the first attempt
+  fit.init.u <- func.uinit(x, k, init = init.u, nstart.kmeans = nstart.kmeans)
   u <- fit.init.u$u
   prob.trans <- func.ptinit(k, init = init.pt)$prob.trans
   prob.init <- rep(1 / k, k)
@@ -1201,42 +1211,41 @@ bwprun_hmmglasso <- function(x,
   if (reinit.out == TRUE) {
     retry_count <- 0
     max_retries <- 20 # Try hard to find a valid init for this K
-    
-    while (!is.null(fit.hmmgl$warn) && grepl("state too small", fit.hmmgl$warn)) { 
-      
+
+    while (!is.null(fit.hmmgl$warn) && grepl("state too small", fit.hmmgl$warn)) {
       if (retry_count < max_retries) {
-          retry_count <- retry_count + 1
-          cat("hmmglasso at K=", k, ": state too small, retrying initialization (", retry_count, "/", max_retries, ")\n")
-          
-          # Fresh random initialization
-          fit.init.u <- func.uinit(x, k, init = init.u)
-          u <- fit.init.u$u
-          prob.trans <- func.ptinit(k, init = init.pt)$prob.trans
-          prob.init <- rep(1 / k, k)
-          
-          fit.hmmgl <- hmmglasso_init2(
-            x = x, nr.states = k,
-            pen = pen, lambda = lambda,
-            u.init = u, prob.trans.init = prob.trans, prob.init.init = prob.init,
-            term = term, min.statesize = min.statesize, ...
-          )
+        retry_count <- retry_count + 1
+        cat("hmmglasso at K=", k, ": state too small, retrying initialization (", retry_count, "/", max_retries, ")\n")
+
+        # Fresh random initialization with nstart=1 to ensure diversity
+        fit.init.u <- func.uinit(x, k, init = init.u, nstart.kmeans = 1)
+        u <- fit.init.u$u
+        prob.trans <- func.ptinit(k, init = init.pt)$prob.trans
+        prob.init <- rep(1 / k, k)
+
+        fit.hmmgl <- hmmglasso_init2(
+          x = x, nr.states = k,
+          pen = pen, lambda = lambda,
+          u.init = u, prob.trans.init = prob.trans, prob.init.init = prob.init,
+          term = term, min.statesize = min.statesize, ...
+        )
       } else {
-          cat("hmmglasso at K=", k, ": failed after", max_retries, "retries. Reducing K.\n")
-          k <- k - 1
-          if (k < nr.states.min) break # Stop if we go below min
-          
-          retry_count <- 0 # Reset retries for new K
-          
-          fit.init.u <- func.uinit(x, k, init = init.u)
-          u <- fit.init.u$u
-          prob.trans <- func.ptinit(k, init = init.pt)$prob.trans
-          prob.init <- rep(1 / k, k)
-          fit.hmmgl <- hmmglasso_init2(
-            x = x, nr.states = k,
-            pen = pen, lambda = lambda,
-            u.init = u, prob.trans.init = prob.trans, prob.init.init = prob.init,
-            term = term, min.statesize = min.statesize, ...
-          )
+        cat("hmmglasso at K=", k, ": failed after", max_retries, "retries. Reducing K.\n")
+        k <- k - 1
+        if (k < nr.states.min) break # Stop if we go below min
+
+        retry_count <- 0 # Reset retries for new K
+
+        fit.init.u <- func.uinit(x, k, init = init.u, nstart.kmeans = 1)
+        u <- fit.init.u$u
+        prob.trans <- func.ptinit(k, init = init.pt)$prob.trans
+        prob.init <- rep(1 / k, k)
+        fit.hmmgl <- hmmglasso_init2(
+          x = x, nr.states = k,
+          pen = pen, lambda = lambda,
+          u.init = u, prob.trans.init = prob.trans, prob.init.init = prob.init,
+          term = term, min.statesize = min.statesize, ...
+        )
       }
     }
   }
@@ -1249,10 +1258,10 @@ bwprun_hmmglasso <- function(x,
   selcrit.hmmgl <- rep(NA, k)
   selcrit.del <- selcrit.mer <- Inf
   selcrit.hmmgl[k] <- fit.hmmgl[[selcrit]]
-  
+
   # Enforce min.statesize: If initial model is invalid, set score to Inf
   if (!is.null(fit.hmmgl$warn) && grepl("state too small", fit.hmmgl$warn)) {
-     selcrit.hmmgl[k] <- Inf
+    selcrit.hmmgl[k] <- Inf
   }
   res.init[[paste("K=", k, sep = "")]] <- list(u = fit.hmmgl$u, prob.trans = fit.hmmgl$prob.trans, prob.init = fit.hmmgl$prob.init)
   if (save.allfits) {
@@ -1291,7 +1300,7 @@ bwprun_hmmglasso <- function(x,
         selcrit.del <- fit.hmmgl.del[[selcrit]]
         # Enforce min.statesize: If warning exists, disqualify this model
         if (!is.null(fit.hmmgl.del$warn) && grepl("state too small", fit.hmmgl.del$warn)) {
-            selcrit.del <- Inf
+          selcrit.del <- Inf
         }
       }
       if (mer == "yes.emiss") {
@@ -1311,7 +1320,7 @@ bwprun_hmmglasso <- function(x,
         selcrit.mer <- fit.hmmgl.mer[[selcrit]]
         # Enforce min.statesize: If warning exists, disqualify this model
         if (!is.null(fit.hmmgl.mer$warn) && grepl("state too small", fit.hmmgl.mer$warn)) {
-            selcrit.mer <- Inf
+          selcrit.mer <- Inf
         }
       }
       if (mer == "yes.pt") {
@@ -1331,7 +1340,7 @@ bwprun_hmmglasso <- function(x,
         selcrit.mer <- fit.hmmgl.mer[[selcrit]]
         # Enforce min.statesize: If warning exists, disqualify this model
         if (!is.null(fit.hmmgl.mer$warn) && grepl("state too small", fit.hmmgl.mer$warn)) {
-            selcrit.mer <- Inf
+          selcrit.mer <- Inf
         }
       }
       if (selcrit.del < selcrit.mer) {
@@ -1345,10 +1354,10 @@ bwprun_hmmglasso <- function(x,
       }
       cat("bwprun: nr states", k - 1, "\n")
       selcrit.hmmgl[k - 1] <- fit.hmmgl[[selcrit]]
-      
+
       # Enforce min.statesize: If selected model is invalid, set score to Inf
       if (!is.null(fit.hmmgl$warn) && grepl("state too small", fit.hmmgl$warn)) {
-         selcrit.hmmgl[k - 1] <- Inf
+        selcrit.hmmgl[k - 1] <- Inf
       }
       res.init[[paste("K=", k - 1, sep = "")]] <- list(u = fit.hmmgl$u, prob.trans = fit.hmmgl$prob.trans, prob.init = fit.hmmgl$prob.init)
       if (save.allfits) {
